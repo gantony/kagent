@@ -139,7 +139,7 @@ func (a *adkApiTranslator) TranslateAgent(
 		agentCard := &server.AgentCard{
 			Name:        strings.ReplaceAll(agent.Name, "-", "_"),
 			Description: agent.Spec.Description,
-			URL:         fmt.Sprintf("http://%s.%s:8080", agent.Name, agent.Namespace),
+			URL:         a.buildAgentURL(agent.Name, agent.Namespace),
 			Capabilities: server.AgentCapabilities{
 				Streaming:              ptr.To(true),
 				PushNotifications:      ptr.To(false),
@@ -459,7 +459,7 @@ func (a *adkApiTranslator) translateInlineAgent(ctx context.Context, agent *v1al
 	agentCard := &server.AgentCard{
 		Name:        strings.ReplaceAll(agent.Name, "-", "_"),
 		Description: agent.Spec.Description,
-		URL:         fmt.Sprintf("http://%s.%s:8080", agent.Name, agent.Namespace),
+		URL:         a.buildAgentURL(agent.Name, agent.Namespace),
 		Capabilities: server.AgentCapabilities{
 			Streaming:              ptr.To(true),
 			PushNotifications:      ptr.To(false),
@@ -504,7 +504,7 @@ func (a *adkApiTranslator) translateInlineAgent(ctx context.Context, agent *v1al
 
 			switch toolAgent.Spec.Type {
 			case v1alpha2.AgentType_BYO, v1alpha2.AgentType_Declarative:
-				url := fmt.Sprintf("http://%s.%s:8080", toolAgent.Name, toolAgent.Namespace)
+				url := a.buildAgentURL(toolAgent.Name, toolAgent.Namespace)
 				headers, err := tool.ResolveHeaders(ctx, a.kube, agent.Namespace)
 				if err != nil {
 					return nil, nil, nil, err
@@ -1202,4 +1202,12 @@ func (a *adkApiTranslator) runPlugins(ctx context.Context, agent *v1alpha2.Agent
 		}
 	}
 	return errs
+}
+
+// buildAgentURL constructs the agent URL, optionally using AGENT_GATEWAY_URL if set
+func (a *adkApiTranslator) buildAgentURL(agentName, agentNamespace string) string {
+	if agentGatewayURL := os.Getenv("AGENT_GATEWAY_URL"); agentGatewayURL != "" {
+		return fmt.Sprintf("http://%s/%s/%s", agentGatewayURL, agentNamespace, agentName)
+	}
+	return fmt.Sprintf("http://%s.%s:8080", agentName, agentNamespace)
 }
